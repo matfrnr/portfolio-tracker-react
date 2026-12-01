@@ -433,14 +433,46 @@ export default function App({ user = null, onSignOut }) {
             const baseTransactions = ['savings', 'cash'].includes(portfolioScope) ? [] : scopedTransactions
             const base = computePortfolio(baseTransactions, prices, currencies, forexRates)
             const positions = base.positions.map((position) => {
-                const override = Number(assetMetadata[position.ticker]?.pruOverride)
-                if (!(override > 0) || Math.abs(override - position.averageCost) < 1e-9) return position
-                const costBasisNative = override * position.quantity
-                const nativeToEUR = position.costBasisNative > 0 ? position.costBasis / position.costBasisNative : 1
+                const adjustment = assetMetadata[position.ticker]?.positionOverride
+                if (!adjustment) return position
+                const basedOnQuantity = Number(adjustment.basedOnQuantity)
+                const basedOnAverageCost = Number(adjustment.basedOnAverageCost)
+                const matchesLedger = Number.isFinite(basedOnQuantity)
+                    && Number.isFinite(basedOnAverageCost)
+                    && Math.abs(position.quantity - basedOnQuantity) < 1e-8
+                    && Math.abs(position.averageCost - basedOnAverageCost) < 1e-8
+                const quantity = Number(adjustment.quantity)
+                const averageCost = Number(adjustment.averageCost)
+                if (!matchesLedger || !(quantity > 0) || !(averageCost > 0)) return position
+
+                const nativeToEUR = position.averageCost > 0 && position.averageCostEUR > 0
+                    ? position.averageCostEUR / position.averageCost
+                    : 1
+                const costBasisNative = averageCost * quantity
                 const costBasis = costBasisNative * nativeToEUR
-                const unrealizedPnL = position.marketValue - costBasis
-                const unrealizedPnLNative = position.marketValueNative - costBasisNative
-                return { ...position, averageCost: override, costBasisNative, costBasis, averageCostEUR: costBasis / position.quantity, unrealizedPnL, unrealizedPnLNative, unrealizedPct: costBasis > 0 ? unrealizedPnL / costBasis * 100 : 0, unrealizedPctNative: costBasisNative > 0 ? unrealizedPnLNative / costBasisNative * 100 : 0 }
+                const currentPrice = position.hasLivePrice ? position.currentPrice : averageCost
+                const spotToEUR = position.currentPrice > 0 ? position.currentPriceEUR / position.currentPrice : nativeToEUR
+                const currentPriceEUR = position.hasLivePrice ? position.currentPriceEUR : currentPrice * spotToEUR
+                const marketValueNative = currentPrice * quantity
+                const marketValue = currentPriceEUR * quantity
+                const unrealizedPnLNative = marketValueNative - costBasisNative
+                const unrealizedPnL = marketValue - costBasis
+                return {
+                    ...position,
+                    quantity,
+                    averageCost,
+                    averageCostEUR: averageCost * nativeToEUR,
+                    currentPrice,
+                    currentPriceEUR,
+                    costBasisNative,
+                    costBasis,
+                    marketValueNative,
+                    marketValue,
+                    unrealizedPnLNative,
+                    unrealizedPnL,
+                    unrealizedPctNative: costBasisNative > 0 ? unrealizedPnLNative / costBasisNative * 100 : 0,
+                    unrealizedPct: costBasis > 0 ? unrealizedPnL / costBasis * 100 : 0,
+                }
             })
             const includeSavings = portfolioScope === 'all' || portfolioScope === 'savings'
             const includeCash = portfolioScope === 'all' || portfolioScope === 'cash'
@@ -735,24 +767,32 @@ export default function App({ user = null, onSignOut }) {
         setCurrentTab('transaction')
     }
 
-    // Changement manuel de cours dans le tableau
-    async function handlePriceChange(ticker, newPrice) {
-        const cleanPrice = parseNumber(newPrice, 0)
-        if (cleanPrice <= 0) {
-            showToast('Le cours doit être supérieur à zéro.', 'error')
+    function handlePositionOverrideSave(ticker, quantity, averageCost) {
+        const normalizedTicker = String(ticker || '').trim().toUpperCase()
+        if (!Number.isFinite(quantity) || !Number.isFinite(averageCost) || !(quantity > 0) || !(averageCost > 0)) {
+            showToast('La quantité et le PRU doivent être supérieurs à zéro.', 'error')
             return
         }
-        setPrices((curr) => ({
-            ...curr,
-            [ticker]: cleanPrice,
-        }))
-
-        try {
-            await updatePrice(ticker, cleanPrice, currencies[ticker])
-            showToast(`Cours de ${ticker} mis à jour : ${formatCurrency(cleanPrice, currencies[ticker] || 'EUR')}`, 'success')
-        } catch (err) {
-            showToast(`Cours de ${ticker} mis à jour localement : ${formatCurrency(cleanPrice, currencies[ticker] || 'EUR')}`, 'success')
+        const ledgerPosition = computePortfolio(scopedTransactions, prices, currencies, forexRates)
+            .positions.find((position) => position.ticker === normalizedTicker)
+        if (!ledgerPosition) {
+            showToast('Impossible de retrouver les opérations de cette position.', 'error')
+            return
         }
+        updateAssetMetadata(normalizedTicker, {
+            positionOverride: {
+                quantity,
+                averageCost,
+                basedOnQuantity: ledgerPosition.quantity,
+                basedOnAverageCost: ledgerPosition.averageCost,
+            },
+        })
+        showToast(`Quantité et PRU de ${normalizedTicker} mis à jour.`, 'success')
+    }
+
+    function handlePositionOverrideClear(ticker) {
+        updateAssetMetadata(ticker, { positionOverride: null })
+        showToast('Position recalculée depuis les opérations enregistrées.', 'success')
     }
 
     // Exportation
@@ -1004,7 +1044,6 @@ export default function App({ user = null, onSignOut }) {
                         <div className={currentTab === 'positions' ? 'tab-view active' : 'tab-view'}>
                             <PositionsView
                                 positions={snapshot.positions}
-                                onPriceChange={handlePriceChange}
                                 onRefreshLivePrices={handleManualRefresh}
                                 isRefreshing={isRefreshing}
                                 lastRefreshTime={lastRefreshTime}
@@ -1017,6 +1056,10 @@ export default function App({ user = null, onSignOut }) {
                                 cashData={assetMetadata[MANUAL_CASH_ACCOUNTS_KEY] || {}}
                                 tagCatalog={tagCatalog}
                                 onTagCatalogChange={setTagCatalog}
+                                transactions={scopedTransactions}
+                                onEditTransaction={handleEditTransaction}
+                                onPositionOverrideSave={handlePositionOverrideSave}
+                                onPositionOverrideClear={handlePositionOverrideClear}
                             />
                         </div>
 

@@ -65,7 +65,7 @@ export default function HistoryView({ transactions = [], onDelete, onEdit, forex
         : matchingTransactions.filter((tx) => String(tx.date || '').slice(0, 10) >= HISTORY_RECENT_START),
     [matchingTransactions, hasCustomDateRange, showOlder])
 
-    // Totaux filtrés consolidés en EUR
+    // Totaux de toutes les opérations correspondant aux filtres, même si les anciennes sont masquées.
     const stats = useMemo(() => {
         let totalBuy = 0
         let totalSell = 0
@@ -73,7 +73,7 @@ export default function HistoryView({ transactions = [], onDelete, onEdit, forex
         let dividendsNet = 0
         let realizedSalesPnL = 0
 
-        for (const tx of recentTransactions) {
+        for (const tx of matchingTransactions) {
             const qty = Number(tx.quantity || 0)
             const price = Number(tx.unitPrice || 0)
             const fees = Number(tx.fees || 0)
@@ -94,7 +94,7 @@ export default function HistoryView({ transactions = [], onDelete, onEdit, forex
         }
 
         return { totalBuy, totalSell, totalFees, dividendsNet, realizedSalesPnL }
-    }, [recentTransactions, forexRates, forexRate, currencies, realizedGains])
+    }, [matchingTransactions, forexRates, forexRate, currencies, realizedGains])
 
     const visibleStats = historyTab === 'BUY'
         ? [
@@ -170,7 +170,7 @@ export default function HistoryView({ transactions = [], onDelete, onEdit, forex
 
             {/* Statistiques rapides de l'historique */}
             <div className="history-mini-stats">
-                <p className="history-stats-caption">Totaux des opérations affichées</p>
+                <p className="history-stats-caption">Totaux des opérations correspondant aux filtres</p>
                 {visibleStats.map((item) => (
                     <div className="mini-stat" key={item.label}>
                         <span className="mini-stat-label">{item.label}</span>

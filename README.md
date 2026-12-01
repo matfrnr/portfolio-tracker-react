@@ -15,7 +15,19 @@ L'application est composée de deux parties distinctes :
 
 ---
 
-### Option 1 : Lancement standard (Recommandé - 2 terminaux)
+### Option 1 : Lancement en 1 clic ou 1 commande (Recommandé)
+
+- **Via l'explorateur Windows** : double-cliquez sur **`Lancer-Portfolio.bat`** à la racine du projet (vous pouvez aussi en créer un raccourci sur votre Bureau). Il lance le serveur et le client dans une seule fenêtre et ouvre automatiquement **`http://localhost:5173`**.
+- **Via le terminal (à la racine du projet)** :
+```bash
+npm run dev       # Lance le Backend (3001) et le Frontend (5173) ensemble
+# ou
+npm run dev:open  # Lance les deux et ouvre le navigateur automatiquement
+```
+
+---
+
+### Option 2 : Lancement manuel (2 terminaux)
 
 Ouvrez deux terminaux dans le dossier racine du projet :
 
@@ -39,7 +51,7 @@ npm run dev
 
 ---
 
-### Option 2 : Commandes depuis la racine du projet
+### Option 3 : Commandes séparées depuis la racine du projet
 
 Un fichier `package.json` à la racine vous permet également de lancer les services :
 

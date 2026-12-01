@@ -764,30 +764,6 @@ button, input, select, textarea {
   text-overflow: ellipsis;
 }
 
-.price-input-wrapper {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.price-input {
-  width: 95px;
-  text-align: right;
-  padding: 5px 8px;
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
-  font-weight: 600;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-default);
-  background: var(--surface-card);
-  color: var(--text-primary);
-  outline: none;
-}
-
-.price-input:focus {
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 2px var(--color-accent-bg);
-}
-
 .pnl-badge {
   font-family: var(--font-mono);
   font-weight: 600;
@@ -851,6 +827,8 @@ button, input, select, textarea {
 
 .icon-action-btn.sell { color: var(--color-danger); }
 .icon-action-btn.sell:hover { background: var(--color-danger-bg); border-color: var(--color-danger-border); }
+.icon-action-btn.edit { color: var(--color-accent); }
+.icon-action-btn.edit:hover { background: var(--color-accent-bg); border-color: var(--color-accent); }
 
 /* ==========================================================================
    FORMS & TRANSACTION VIEW
@@ -2274,9 +2252,26 @@ button, input, select, textarea {
 .tag-picker label { display: flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0; white-space: nowrap; }
 .tag-create-form { display: flex; align-items: center; gap: 0.35rem; }
 .tag-create-form input,.table-toolbar select { max-width: 180px; min-height: 34px; padding: 0.4rem 0.55rem; border: 1px solid var(--border-default); border-radius: 8px; background: var(--surface-card); color: var(--text-primary); font: inherit; font-size: 0.8rem; }
-.pru-edit-button { padding: 0.25rem 0.35rem; border: 0; border-bottom: 1px dashed var(--border-default); border-radius: 0; background: transparent; color: inherit; font: inherit; cursor: text; }
-.pru-edit-button:hover,.pru-edit-button:focus-visible { border-bottom-color: var(--color-accent); background: var(--color-accent-bg); outline: none; }
-.pru-edit-input { width: 100px; }
+.position-edit-modal { max-width: 560px; max-height: min(90vh, 820px); overflow-y: auto; }
+.position-edit-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.position-edit-fields label { display: grid; gap: 0.35rem; color: var(--text-secondary); font-size: 0.8rem; font-weight: 600; }
+.position-edit-fields input { min-width: 0; min-height: 38px; padding: 0.45rem 0.6rem; border: 1px solid var(--border-default); border-radius: 8px; background: var(--surface-card); color: var(--text-primary); font: inherit; }
+.position-edit-fields input:focus { outline: 2px solid var(--color-accent-bg); border-color: var(--color-accent); }
+.position-edit-footer { flex-wrap: wrap; margin-bottom: 1.25rem; }
+.position-operations-divider { padding-top: 1rem; border-top: 1px solid var(--border-subtle); }
+.position-operations-divider h4 { margin: 0; font-size: 0.9rem; }
+.position-operations-divider p { margin: 0.25rem 0 0.75rem; color: var(--text-secondary); font-size: 0.8rem; }
+.position-edit-list { display: grid; gap: 0.55rem; max-height: min(30vh, 280px); overflow-y: auto; margin: 0 0 0.25rem; }
+.position-edit-item { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface-subtle); }
+.position-edit-item > div { display: grid; gap: 0.2rem; min-width: 0; }
+.position-edit-item strong { font-size: 0.85rem; }
+.position-edit-item span { color: var(--text-secondary); font-size: 0.78rem; }
+.position-edit-item .btn-secondary { flex: 0 0 auto; }
+@media (max-width: 540px) {
+  .position-edit-fields { grid-template-columns: 1fr; }
+  .position-edit-footer { justify-content: stretch; }
+  .position-edit-footer button { flex: 1 1 auto; }
+}
 .ticker-badge-box { align-items: flex-start; gap: 0.12rem; }
 .asset-tag-chips { min-height: 1.2rem; }
 

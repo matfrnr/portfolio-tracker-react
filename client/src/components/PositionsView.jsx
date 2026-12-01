@@ -1,8 +1,9 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo } from 'react'
 import {
     formatCurrency,
     formatPercent,
     formatQty,
+    formatDateFR,
     formatAssetName,
     isCryptoTicker,
     MANUAL_SAVINGS_TICKER,
@@ -16,13 +17,13 @@ import {
     ArrowUpDown,
     PlusCircle,
     MinusCircle,
+    Edit3,
     SlidersHorizontal,
     Sparkles,
 } from 'lucide-react'
 
 export default function PositionsView({
     positions = [],
-    onPriceChange,
     onRefreshLivePrices,
     isRefreshing,
     lastRefreshTime,
@@ -34,19 +35,18 @@ export default function PositionsView({
     onTagCatalogChange,
     portfolioScope = 'stocks',
     cashData = {},
+    transactions = [],
+    onEditTransaction,
+    onPositionOverrideSave,
+    onPositionOverrideClear,
 }) {
     const [searchQuery, setSearchQuery] = useState('')
     const [sortField, setSortField] = useState('marketValue')
     const [sortAsc, setSortAsc] = useState(false)
-    const [localPrices, setLocalPrices] = useState({})
     const [tagDraft, setTagDraft] = useState('')
     const [tagFilter, setTagFilter] = useState('')
-    const [editingPru, setEditingPru] = useState(null)
-
-    // Réinitialiser les prix locaux quand les positions changent depuis l'extérieur (ex: refresh)
-    useEffect(() => {
-        setLocalPrices({})
-    }, [positions])
+    const [editingTicker, setEditingTicker] = useState(null)
+    const [positionDraft, setPositionDraft] = useState(null)
 
     // Filtrage et tri des positions
     const filteredPositions = useMemo(() => {
@@ -89,31 +89,41 @@ export default function PositionsView({
         }
     }
 
-    function handleLocalPriceChange(ticker, val) {
-        setLocalPrices((prev) => ({ ...prev, [ticker]: val }))
+    function getEditableTransactions(ticker) {
+        const normalizedTicker = String(ticker || '').trim().toUpperCase()
+        return transactions
+            .filter((transaction) => String(transaction.ticker || '').trim().toUpperCase() === normalizedTicker && ['BUY', 'SELL'].includes(transaction.type))
+            .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
     }
 
-    function handlePriceBlur(ticker, initialPrice) {
-        if (ticker in localPrices) {
-            const raw = String(localPrices[ticker]).trim().replace(/\s+/g, '').replace(',', '.')
-            const parsed = parseFloat(raw)
-            if (!isNaN(parsed) && parsed > 0 && parsed !== initialPrice) {
-                onPriceChange(ticker, parsed)
-            }
-            // Nettoyer le prix local après application pour afficher la valeur server
-            setLocalPrices((prev) => {
-                const next = { ...prev }
-                delete next[ticker]
-                return next
-            })
-        }
+    const transactionsToEdit = editingTicker ? getEditableTransactions(editingTicker) : []
+
+    function handlePositionEdit(position) {
+        setEditingTicker(position.ticker)
+        setPositionDraft({
+            ticker: position.ticker,
+            quantity: String(position.quantity),
+            averageCost: String(position.averageCost),
+        })
     }
 
-    function handlePriceKeyDown(e, ticker, initialPrice) {
-        if (e.key === 'Enter') {
-            handlePriceBlur(ticker, initialPrice)
-            e.target.blur()
-        }
+    function handlePositionDraftChange(field, value) {
+        setPositionDraft((current) => ({ ...current, [field]: value }))
+    }
+
+    function handlePositionDraftSave(event) {
+        event.preventDefault()
+        const quantity = Number(String(positionDraft?.quantity || '').replace(',', '.'))
+        const averageCost = Number(String(positionDraft?.averageCost || '').replace(',', '.'))
+        if (!Number.isFinite(quantity) || !Number.isFinite(averageCost) || !(quantity > 0) || !(averageCost > 0)) return
+        onPositionOverrideSave?.(positionDraft.ticker, quantity, averageCost)
+        setEditingTicker(null)
+        setPositionDraft(null)
+    }
+
+    function closePositionEditor() {
+        setEditingTicker(null)
+        setPositionDraft(null)
     }
 
     if (portfolioScope === 'savings') {
@@ -282,13 +292,6 @@ export default function PositionsView({
                                 const hasManualPerformance = !isManualSavings || Boolean(pos.hasManualPerformance)
                                 const portfolioType = assetMetadata[pos.ticker]?.portfolioType || (isCryptoTicker(pos.ticker, pos.name) ? 'crypto' : 'stocks')
                                 const isCrypto = portfolioType === 'crypto'
-                                const currentDisplayPrice =
-                                    pos.ticker in localPrices
-                                        ? localPrices[pos.ticker]
-                                        : pos.currentPrice > 0
-                                          ? pos.currentPrice
-                                          : ''
-
                                 return (
                                     <tr key={pos.ticker} className="table-row">
                                         <td>
@@ -337,37 +340,14 @@ export default function PositionsView({
                                         <td className="text-right font-mono font-medium">
                                             {isManualPosition ? '—' : formatQty(pos.quantity)}
                                         </td>
-                                        <td className="text-right font-mono pru-cell" title={isManualPosition ? 'Montant suivi sans quantité ni PRU par part' : 'Double-cliquez pour modifier le PRU'}>
-                                            {isManualPosition ? '—' : editingPru?.ticker === pos.ticker ? (
-                                                <input autoFocus className="price-input pru-edit-input" type="number" min="0.000001" step="any" value={editingPru.value} onChange={(e) => setEditingPru({ ...editingPru, value: e.target.value })} onBlur={() => { const value = Number(String(editingPru.value).replace(',', '.')); if (value > 0) onAssetMetadataChange?.(pos.ticker, { pruOverride: value }); setEditingPru(null) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setEditingPru(null) }} />
-                                            ) : (
-                                                <button type="button" className="pru-edit-button" onDoubleClick={() => setEditingPru({ ticker: pos.ticker, value: String(pos.averageCost) })} title="Double-cliquez pour modifier le PRU">
-                                                    {formatCurrency(pos.averageCost, pos.currency)}
-                                                </button>
-                                            )}
+                                        <td className="text-right font-mono pru-cell" title={isManualPosition ? 'Montant suivi sans quantité ni PRU par part' : 'Prix de revient unitaire de la position'}>
+                                            {isManualPosition ? '—' : formatCurrency(pos.averageCost, pos.currency)}
                                         </td>
                                         <td className="text-right font-mono text-secondary">
                                             {isManualCash || (isManualSavings && !hasManualPerformance) ? '—' : formatCurrency(pos.costBasisNative, pos.currency)}
                                         </td>
-                                        <td className="text-right">
-                                            {isManualPosition ? <span className="manual-position-note">{isManualCash ? 'Solde saisi' : 'Valeur saisie'}</span> : <div className="price-input-wrapper">
-                                                <input
-                                                    className="price-input"
-                                                    type="number"
-                                                    min="0.0001"
-                                                    step="any"
-                                                    value={currentDisplayPrice}
-                                                    onChange={(e) =>
-                                                        handleLocalPriceChange(pos.ticker, e.target.value)
-                                                    }
-                                                    onBlur={() => handlePriceBlur(pos.ticker, pos.currentPrice)}
-                                                    onKeyDown={(e) =>
-                                                        handlePriceKeyDown(e, pos.ticker, pos.currentPrice)
-                                                    }
-                                                    placeholder="0.00"
-                                                    title={`Modifiez le cours en ${pos.currency}`}
-                                                />
-                                            </div>}
+                                        <td className="text-right font-mono">
+                                            {isManualPosition ? <span className="manual-position-note">{isManualCash ? 'Solde saisi' : 'Valeur saisie'}</span> : pos.currentPrice > 0 ? formatCurrency(pos.currentPrice, pos.currency) : '—'}
                                         </td>
                                         <td className="text-right font-mono font-bold">
                                             {formatCurrency(pos.marketValueNative, pos.currency)}
@@ -432,6 +412,15 @@ export default function PositionsView({
                                                     <MinusCircle size={15} />
                                                     <span>Vente</span>
                                                 </button>
+                                                <button
+                                                    type="button"
+                                                    className="icon-action-btn edit"
+                                                    title={`Modifier la quantité et le PRU de ${pos.ticker}`}
+                                                    onClick={() => handlePositionEdit(pos)}
+                                                >
+                                                    <Edit3 size={15} />
+                                                    <span>Modifier</span>
+                                                </button>
                                             </div>}
                                         </td>
                                     </tr>
@@ -439,6 +428,62 @@ export default function PositionsView({
                             })}
                         </tbody>
                     </table>
+                </div>
+            )}
+
+            {editingTicker && (
+                <div className="modal-overlay" onClick={closePositionEditor}>
+                    <div className="modal-box position-edit-modal" onClick={(event) => event.stopPropagation()}>
+                        <div className="modal-header">
+                            <Edit3 size={21} />
+                            <h3>Modifier {editingTicker}</h3>
+                        </div>
+                        <p className="modal-body">Ajustez la quantité et le PRU affichés sans changer l’historique des opérations. La correction est recalculée depuis les opérations si celles-ci changent la quantité ou le PRU de référence.</p>
+                        <form onSubmit={handlePositionDraftSave}>
+                            <div className="position-edit-fields">
+                                <label>
+                                    Quantité détenue
+                                    <input type="number" min="0.00000001" step="any" required value={positionDraft?.quantity || ''} onChange={(event) => handlePositionDraftChange('quantity', event.target.value)} />
+                                </label>
+                                <label>
+                                    PRU ({positions.find((position) => position.ticker === editingTicker)?.currency || 'EUR'})
+                                    <input type="number" min="0.00000001" step="any" required value={positionDraft?.averageCost || ''} onChange={(event) => handlePositionDraftChange('averageCost', event.target.value)} />
+                                </label>
+                            </div>
+                            <div className="modal-footer position-edit-footer">
+                                {assetMetadata[editingTicker]?.positionOverride && <button type="button" className="btn-secondary" onClick={() => { onPositionOverrideClear?.(editingTicker); closePositionEditor() }}>Recalculer depuis les opérations</button>}
+                                <button type="button" className="btn-secondary" onClick={closePositionEditor}>Annuler</button>
+                                <button type="submit" className="btn-primary">Enregistrer</button>
+                            </div>
+                        </form>
+
+                        <div className="position-operations-divider">
+                            <h4>Opérations enregistrées</h4>
+                            <p>Tu peux aussi modifier une opération précise.</p>
+                        </div>
+                        {transactionsToEdit.length ? (
+                            <div className="position-edit-list">
+                                {transactionsToEdit.map((transaction) => (
+                                    <div className="position-edit-item" key={transaction.id}>
+                                        <div>
+                                            <strong>{transaction.type === 'BUY' ? 'Achat' : 'Vente'} · {formatDateFR(transaction.date)}</strong>
+                                            <span>{formatQty(transaction.quantity)} part(s) à {formatCurrency(transaction.unitPrice, transaction.currency || 'EUR')}</span>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            className="btn-secondary"
+                                            onClick={() => {
+                                                closePositionEditor()
+                                                onEditTransaction?.(transaction)
+                                            }}
+                                        >
+                                            <Edit3 size={14} /> Opération
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : <p className="modal-body">Aucune opération enregistrée.</p>}
+                    </div>
                 </div>
             )}
         </div>
