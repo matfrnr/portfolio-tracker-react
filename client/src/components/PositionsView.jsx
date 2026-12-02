@@ -22,6 +22,16 @@ import {
     Sparkles,
 } from 'lucide-react'
 
+function sanitizeDecimalInput(value) {
+    const isNegative = String(value).trimStart().startsWith('-')
+    const text = String(value).replace(/[^\d.,]/g, '')
+    const separatorIndex = text.search(/[.,]/)
+    const numberText = separatorIndex < 0
+        ? text
+        : `${text.slice(0, separatorIndex + 1)}${text.slice(separatorIndex + 1).replace(/[.,]/g, '')}`
+    return `${isNegative ? '-' : ''}${numberText}`
+}
+
 export default function PositionsView({
     positions = [],
     onRefreshLivePrices,
@@ -47,6 +57,7 @@ export default function PositionsView({
     const [tagFilter, setTagFilter] = useState('')
     const [editingTicker, setEditingTicker] = useState(null)
     const [positionDraft, setPositionDraft] = useState(null)
+    const [positionDraftError, setPositionDraftError] = useState('')
 
     // Filtrage et tri des positions
     const filteredPositions = useMemo(() => {
@@ -100,6 +111,7 @@ export default function PositionsView({
 
     function handlePositionEdit(position) {
         setEditingTicker(position.ticker)
+        setPositionDraftError('')
         setPositionDraft({
             ticker: position.ticker,
             quantity: String(position.quantity),
@@ -108,6 +120,7 @@ export default function PositionsView({
     }
 
     function handlePositionDraftChange(field, value) {
+        setPositionDraftError('')
         setPositionDraft((current) => ({ ...current, [field]: value }))
     }
 
@@ -115,7 +128,10 @@ export default function PositionsView({
         event.preventDefault()
         const quantity = Number(String(positionDraft?.quantity || '').replace(',', '.'))
         const averageCost = Number(String(positionDraft?.averageCost || '').replace(',', '.'))
-        if (!Number.isFinite(quantity) || !Number.isFinite(averageCost) || !(quantity > 0) || !(averageCost > 0)) return
+        if (!Number.isFinite(quantity) || !Number.isFinite(averageCost) || quantity < 0.00000001 || averageCost < 0.00000001) {
+            setPositionDraftError('La quantité et le PRU doivent être au moins égaux à 0,00000001.')
+            return
+        }
         onPositionOverrideSave?.(positionDraft.ticker, quantity, averageCost)
         setEditingTicker(null)
         setPositionDraft(null)
@@ -124,6 +140,7 @@ export default function PositionsView({
     function closePositionEditor() {
         setEditingTicker(null)
         setPositionDraft(null)
+        setPositionDraftError('')
     }
 
     if (portfolioScope === 'savings') {
@@ -443,13 +460,14 @@ export default function PositionsView({
                             <div className="position-edit-fields">
                                 <label>
                                     Quantité détenue
-                                    <input type="number" min="0.00000001" step="any" required value={positionDraft?.quantity || ''} onChange={(event) => handlePositionDraftChange('quantity', event.target.value)} />
+                                    <input type="text" inputMode="decimal" autoComplete="off" required value={positionDraft?.quantity || ''} onChange={(event) => handlePositionDraftChange('quantity', sanitizeDecimalInput(event.target.value))} />
                                 </label>
                                 <label>
                                     PRU ({positions.find((position) => position.ticker === editingTicker)?.currency || 'EUR'})
-                                    <input type="number" min="0.00000001" step="any" required value={positionDraft?.averageCost || ''} onChange={(event) => handlePositionDraftChange('averageCost', event.target.value)} />
+                                    <input type="text" inputMode="decimal" autoComplete="off" required value={positionDraft?.averageCost || ''} onChange={(event) => handlePositionDraftChange('averageCost', sanitizeDecimalInput(event.target.value))} />
                                 </label>
                             </div>
+                            {positionDraftError && <p className="position-edit-error" role="alert">{positionDraftError}</p>}
                             <div className="modal-footer position-edit-footer">
                                 {assetMetadata[editingTicker]?.positionOverride && <button type="button" className="btn-secondary" onClick={() => { onPositionOverrideClear?.(editingTicker); closePositionEditor() }}>Recalculer depuis les opérations</button>}
                                 <button type="button" className="btn-secondary" onClick={closePositionEditor}>Annuler</button>

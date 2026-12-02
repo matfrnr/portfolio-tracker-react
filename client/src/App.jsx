@@ -769,8 +769,8 @@ export default function App({ user = null, onSignOut }) {
 
     function handlePositionOverrideSave(ticker, quantity, averageCost) {
         const normalizedTicker = String(ticker || '').trim().toUpperCase()
-        if (!Number.isFinite(quantity) || !Number.isFinite(averageCost) || !(quantity > 0) || !(averageCost > 0)) {
-            showToast('La quantité et le PRU doivent être supérieurs à zéro.', 'error')
+        if (!Number.isFinite(quantity) || !Number.isFinite(averageCost) || quantity < 0.00000001 || averageCost < 0.00000001) {
+            showToast('La quantité et le PRU doivent être au moins égaux à 0,00000001.', 'error')
             return
         }
         const ledgerPosition = computePortfolio(scopedTransactions, prices, currencies, forexRates)

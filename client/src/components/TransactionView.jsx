@@ -109,6 +109,16 @@ function prioritizeCurrencyListings(listings) {
     ]
 }
 
+function sanitizeDecimalInput(value) {
+    const isNegative = String(value).trimStart().startsWith('-')
+    const text = String(value).replace(/[^\d.,]/g, '')
+    const separatorIndex = text.search(/[.,]/)
+    const numberText = separatorIndex < 0
+        ? text
+        : `${text.slice(0, separatorIndex + 1)}${text.slice(separatorIndex + 1).replace(/[.,]/g, '')}`
+    return `${isNegative ? '-' : ''}${numberText}`
+}
+
 export default function TransactionView({
     onSaveTransaction,
     editingTransaction,
@@ -271,6 +281,10 @@ export default function TransactionView({
                 setIsSearching(false)
             }
         }
+    }
+
+    function updateDecimalField(name, value) {
+        updateField(name, sanitizeDecimalInput(value))
     }
 
     function handleTypeChange(type) {
@@ -609,11 +623,11 @@ export default function TransactionView({
                             Quantité de titres <span className="required">*</span>
                         </label>
                         <input
-                            type="number"
-                            min="0.0001"
-                            step="any"
+                            type="text"
+                            inputMode="decimal"
+                            autoComplete="off"
                             value={form.quantity}
-                            onChange={(e) => updateField('quantity', e.target.value)}
+                            onChange={(e) => updateDecimalField('quantity', e.target.value)}
                             placeholder="ex. 10 ou 1.5"
                             required
                         />
@@ -630,11 +644,11 @@ export default function TransactionView({
                             <span className="required">*</span>
                         </label>
                         <input
-                            type="number"
-                            min="0.0001"
-                            step="any"
+                            type="text"
+                            inputMode="decimal"
+                            autoComplete="off"
                             value={form.unitPrice}
-                            onChange={(e) => updateField('unitPrice', e.target.value)}
+                            onChange={(e) => updateDecimalField('unitPrice', e.target.value)}
                             placeholder={`ex. ${form.currency === 'USD' ? '225.50' : '185.50'}`}
                             required
                         />
@@ -644,11 +658,11 @@ export default function TransactionView({
                     {form.type === 'BUY' && <div className="form-field">
                         <label>Cours actuel du marché ({currencySymbol})</label>
                         <input
-                            type="number"
-                            min="0"
-                            step="any"
+                            type="text"
+                            inputMode="decimal"
+                            autoComplete="off"
                             value={form.currentPrice}
-                            onChange={(e) => updateField('currentPrice', e.target.value)}
+                            onChange={(e) => updateDecimalField('currentPrice', e.target.value)}
                             placeholder={`ex. ${form.currency === 'USD' ? '230.00' : '190.00'} (optionnel)`}
                         />
                         <span className="hint">
@@ -660,11 +674,11 @@ export default function TransactionView({
                     <div className="form-field">
                         <label>{form.type === 'DIVIDEND' ? `Retenue fiscale / frais (${currencySymbol})` : `Frais de courtage (${currencySymbol})`}</label>
                         <input
-                            type="number"
-                            min="0"
-                            step="any"
+                            type="text"
+                            inputMode="decimal"
+                            autoComplete="off"
                             value={form.fees}
-                            onChange={(e) => updateField('fees', e.target.value)}
+                            onChange={(e) => updateDecimalField('fees', e.target.value)}
                             placeholder="0.00"
                         />
                     </div>
@@ -673,11 +687,11 @@ export default function TransactionView({
                         <div className="form-field">
                             <label>Taux historique (1 € = {form.currency})</label>
                             <input
-                                type="number"
-                                min="0.000001"
-                                step="any"
+                                type="text"
+                                inputMode="decimal"
+                                autoComplete="off"
                                 value={form.exchangeRate}
-                                onChange={(e) => updateField('exchangeRate', e.target.value)}
+                                onChange={(e) => updateDecimalField('exchangeRate', e.target.value)}
                                 required
                             />
                             <span className="hint">

@@ -2262,6 +2262,7 @@ button, input, select, textarea {
 .position-edit-fields label { display: grid; gap: 0.35rem; color: var(--text-secondary); font-size: 0.8rem; font-weight: 600; }
 .position-edit-fields input { min-width: 0; min-height: 38px; padding: 0.45rem 0.6rem; border: 1px solid var(--border-default); border-radius: 8px; background: var(--surface-card); color: var(--text-primary); font: inherit; }
 .position-edit-fields input:focus { outline: 2px solid var(--color-accent-bg); border-color: var(--color-accent); }
+.position-edit-error { margin: -0.5rem 0 1rem; color: var(--color-danger); font-size: 0.8rem; }
 .position-edit-footer { flex-wrap: wrap; margin-bottom: 1.25rem; }
 .position-operations-divider { padding-top: 1rem; border-top: 1px solid var(--border-subtle); }
 .position-operations-divider h4 { margin: 0; font-size: 0.9rem; }

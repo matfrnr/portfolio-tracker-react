@@ -256,7 +256,8 @@ export function validateTransaction(form, transactions = [], excludeTxId = null)
     const ticker = normalizeTicker(form.ticker)
     const currency = normalizeCurrency(form.currency, ticker)
     const exchangeRate = parseNumber(form.exchangeRate, 0)
-    const fees = parseNumber(form.fees, 0)
+    const feesInput = String(form.fees ?? '').trim()
+    const fees = feesInput === '' ? 0 : parseNumber(form.fees, Number.NaN)
     const unitPrice = parseNumber(form.unitPrice, 0)
     const isDividend = type === 'DIVIDEND'
     const quantity = isDividend ? 1 : parseNumber(form.quantity, 0)
@@ -264,9 +265,10 @@ export function validateTransaction(form, transactions = [], excludeTxId = null)
     if (!['BUY', 'SELL', 'DIVIDEND'].includes(type)) return 'Type d’opération invalide.'
     if (!ticker) return 'Le ticker est obligatoire.'
     if (!form.date || Number.isNaN(new Date(form.date).getTime())) return 'La date est invalide.'
-    if (currency !== 'EUR' && exchangeRate <= 0) return `Saisissez le taux de change historique pour ${currency}.`
-    if (!isDividend && quantity <= 0) return 'La quantité doit être supérieure à 0.'
-    if (unitPrice <= 0) return isDividend ? 'Le montant du dividende doit être supérieur à 0.' : 'Le prix unitaire doit être supérieur à 0.'
+    if (currency !== 'EUR' && exchangeRate < 0.000001) return `Saisissez un taux de change valide pour ${currency}.`
+    if (!isDividend && quantity < 0.0001) return 'La quantité doit être au moins égale à 0,0001.'
+    if (unitPrice < 0.0001) return isDividend ? 'Le montant du dividende doit être au moins égal à 0,0001.' : 'Le prix unitaire doit être au moins égal à 0,0001.'
+    if (!Number.isFinite(fees)) return 'Saisissez des frais ou retenues valides.'
     if (fees < 0) return 'Les frais ou retenues ne peuvent pas être négatifs.'
     if (isDividend && fees > unitPrice) return 'Les retenues ne peuvent pas dépasser le montant brut du dividende.'
 
