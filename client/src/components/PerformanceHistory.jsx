@@ -225,7 +225,7 @@ export default function PerformanceHistory({ scope, snapshot, trackingStartedAt 
                                     strokeWidth={2.5}
                                     dot={{ r: 3, fill: '#3b82f6', strokeWidth: 0 }}
                                     activeDot={{ r: 5 }}
-                                    connectNulls={false}
+                                    connectNulls
                                     isAnimationActive={false}
                                 />
                             </LineChart>
@@ -234,7 +234,7 @@ export default function PerformanceHistory({ scope, snapshot, trackingStartedAt 
                     <p className="performance-history-note">
                         {visibleSnapshots.length === 1
                             ? `Premier relevé le ${parseLocalDate(firstSnapshot.date).toLocaleDateString('fr-FR')}. Une nouvelle mesure apparaîtra un autre jour.`
-                            : `${visibleSnapshots.length} relevés quotidiens. Les périodes sans mesure restent vides ; la courbe commence à partir du premier relevé enregistré.`}
+                            : `${visibleSnapshots.length} relevés enregistrés. Les jours sans mesure restent des jours manquants, mais la courbe relie les relevés disponibles de part et d’autre.`}
                         {' '}Un relevé est actualisé à l’ouverture de l’app et après la mise à jour des cours. Les ventes réalisées et les dividendes ne sont pas inclus ; vendre une position fait sortir sa plus-value latente de cette courbe.
                     </p>
                 </>
