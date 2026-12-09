@@ -3,6 +3,7 @@ import {
     Briefcase,
     PlusCircle,
     History,
+    WalletCards,
 } from 'lucide-react'
 
 export default function Tabs({ currentTab, onChange, positionsCount = 0, portfolioScope = 'stocks' }) {
@@ -11,9 +12,10 @@ export default function Tabs({ currentTab, onChange, positionsCount = 0, portfol
         { id: 'positions', label: 'Positions', icon: Briefcase, count: positionsCount },
         { id: 'transaction', label: 'Nouvelle transaction', icon: PlusCircle },
         { id: 'history', label: 'Historique', icon: History },
+        { id: 'capacity', label: 'Capacité', icon: WalletCards },
     ]
     const visibleTabs = ['savings', 'cash'].includes(portfolioScope)
-        ? tabs.filter(({ id }) => ['dashboard', 'positions'].includes(id))
+        ? tabs.filter(({ id }) => ['dashboard', 'positions', 'capacity'].includes(id))
         : tabs
 
     return (

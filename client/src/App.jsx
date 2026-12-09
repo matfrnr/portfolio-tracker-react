@@ -6,6 +6,7 @@ import { savePerformanceSnapshot } from './api/snapshots'
 import PositionsView from './components/PositionsView'
 import TransactionView from './components/TransactionView'
 import HistoryView from './components/HistoryView'
+import InvestmentCapacityView from './components/InvestmentCapacityView'
 import { computePortfolio, validateTransaction, validateTransactionHistory, uid, parseNumber, formatCurrency, formatDateFR, formatQty, defaultCurrencyForTicker, isCryptoTicker, MANUAL_SAVINGS_TICKER, MANUAL_CASH_ACCOUNTS_KEY, MANUAL_CASH_ASSETS } from './lib/portfolio'
 import { exportPortfolioJSON, importPortfolioJSON } from './lib/storage'
 import { parsePortfolioCSV, downloadPortfolioCSVTemplate } from './lib/portfolioCsv'
@@ -43,6 +44,7 @@ const STORAGE_KEYS = {
     tagCatalog: 'portfolio-tracker:tag-catalog',
     scope: 'portfolio-tracker:scope',
 }
+const INVESTMENT_CAPACITY_METADATA_KEY = '__investment_capacity__'
 
 const EMPTY_SNAPSHOT = {
     positions: [],
@@ -102,6 +104,9 @@ export default function App({ user = null, onSignOut }) {
     const [assetMetadata, setAssetMetadata] = useState(() => {
         try { return JSON.parse(localStorage.getItem(storageKey('assetMetadata')) || '{}') } catch { return {} }
     })
+    const investmentCapacityEntries = Array.isArray(assetMetadata[INVESTMENT_CAPACITY_METADATA_KEY])
+        ? assetMetadata[INVESTMENT_CAPACITY_METADATA_KEY]
+        : []
     const [tagCatalog, setTagCatalog] = useState(() => {
         try { return JSON.parse(localStorage.getItem(storageKey('tagCatalog')) || '["Action","ETF","PEA","CTO"]') } catch { return ['Action', 'ETF', 'PEA', 'CTO'] }
     })
@@ -186,6 +191,10 @@ export default function App({ user = null, onSignOut }) {
             ...current,
             [symbol]: { ...(current[symbol] || {}), ...updates },
         }))
+    }
+
+    function updateInvestmentCapacity(entries) {
+        setAssetMetadata((current) => ({ ...current, [INVESTMENT_CAPACITY_METADATA_KEY]: entries }))
     }
 
     function updateManualSavings(updates) {
@@ -882,12 +891,27 @@ export default function App({ user = null, onSignOut }) {
         if (importMode === 'replace' && importPreview.sourceFormat === 'json') {
             setPrices(importPreview.prices || {})
             setCurrencies(importPreview.currencies || {})
-            setAssetMetadata(importPreview.assetMetadata || {})
+            const importedAssetMetadata = importPreview.assetMetadata || {}
+            setAssetMetadata({
+                ...importedAssetMetadata,
+                ...(!Array.isArray(importedAssetMetadata[INVESTMENT_CAPACITY_METADATA_KEY])
+                    ? { [INVESTMENT_CAPACITY_METADATA_KEY]: investmentCapacityEntries }
+                    : {}),
+            })
             setTagCatalog(importPreview.tagCatalog || ['Action', 'ETF', 'PEA', 'CTO'])
         } else {
             if (importPreview.prices) setPrices((prev) => ({ ...prev, ...importPreview.prices }))
             if (importPreview.currencies) setCurrencies((prev) => ({ ...prev, ...importPreview.currencies }))
-            if (importPreview.assetMetadata && Object.keys(importPreview.assetMetadata).length) setAssetMetadata((prev) => ({ ...prev, ...importPreview.assetMetadata }))
+            if (importPreview.assetMetadata && Object.keys(importPreview.assetMetadata).length) setAssetMetadata((prev) => {
+                const next = { ...prev, ...importPreview.assetMetadata }
+                const previousCapacity = Array.isArray(prev[INVESTMENT_CAPACITY_METADATA_KEY]) ? prev[INVESTMENT_CAPACITY_METADATA_KEY] : []
+                const importedCapacity = importPreview.assetMetadata[INVESTMENT_CAPACITY_METADATA_KEY]
+                if (Array.isArray(importedCapacity)) {
+                    const byMonth = new Map([...previousCapacity, ...importedCapacity].map((entry) => [entry.month, entry]))
+                    next[INVESTMENT_CAPACITY_METADATA_KEY] = [...byMonth.values()]
+                }
+                return next
+            })
             if (importPreview.tagCatalog?.length) setTagCatalog((prev) => [...new Set([...prev, ...importPreview.tagCatalog])])
         }
         setEditingTransaction(null)
@@ -1005,7 +1029,7 @@ export default function App({ user = null, onSignOut }) {
                         <select id="portfolio-scope" value={portfolioScope} onChange={(event) => {
                             const nextScope = event.target.value
                             setPortfolioScope(nextScope)
-                            if (['savings', 'cash'].includes(nextScope)) setCurrentTab('dashboard')
+                            if (['savings', 'cash'].includes(nextScope) && ['transaction', 'history'].includes(currentTab)) setCurrentTab('dashboard')
                         }}>
                             <option value="stocks">Bourse</option>
                             <option value="crypto">Cryptomonnaies</option>
@@ -1093,6 +1117,11 @@ export default function App({ user = null, onSignOut }) {
                                 forexRates={forexRates}
                                 currencies={currencies}
                             />
+                        </div>
+
+                        {/* Suivi annexe, indépendant des transactions du portefeuille */}
+                        <div className={currentTab === 'capacity' ? 'tab-view active' : 'tab-view'}>
+                            <InvestmentCapacityView entries={investmentCapacityEntries} onChange={updateInvestmentCapacity} />
                         </div>
                     </>
                 )}
