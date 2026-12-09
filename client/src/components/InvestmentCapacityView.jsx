@@ -21,7 +21,8 @@ function amountValue(value) {
 
 export default function InvestmentCapacityView({ entries = [], onChange }) {
     const [month, setMonth] = useState(currentMonth)
-    const [savedAmount, setSavedAmount] = useState('')
+    const [incomeAmount, setIncomeAmount] = useState('')
+    const [expensesAmount, setExpensesAmount] = useState('')
     const [investedAmount, setInvestedAmount] = useState('')
     const [formDirty, setFormDirty] = useState(false)
     const [editingMonth, setEditingMonth] = useState(null)
@@ -32,20 +33,22 @@ export default function InvestmentCapacityView({ entries = [], onChange }) {
         .filter((entry) => /^\d{4}-\d{2}$/.test(entry?.month || ''))
         .map((entry) => ({
             month: entry.month,
-            savedAmount: amountValue(entry.savedAmount),
+            incomeAmount: amountValue(entry.incomeAmount),
+            expensesAmount: amountValue(entry.expensesAmount),
             investedAmount: amountValue(entry.investedAmount),
         }))
         .sort((a, b) => a.month.localeCompare(b.month)), [entries])
 
     const totals = useMemo(() => monthlyEntries.reduce((result, entry) => ({
-        saved: result.saved + entry.savedAmount,
+        income: result.income + entry.incomeAmount,
+        expenses: result.expenses + entry.expensesAmount,
         invested: result.invested + entry.investedAmount,
-    }), { saved: 0, invested: 0 }), [monthlyEntries])
+    }), { income: 0, expenses: 0, invested: 0 }), [monthlyEntries])
 
     const history = useMemo(() => {
         let balance = 0
         return monthlyEntries.map((entry) => {
-            balance += entry.savedAmount - entry.investedAmount
+            balance += entry.incomeAmount - entry.expensesAmount - entry.investedAmount
             return { ...entry, balance }
         }).reverse()
     }, [monthlyEntries])
@@ -53,7 +56,8 @@ export default function InvestmentCapacityView({ entries = [], onChange }) {
     useEffect(() => {
         if (formDirty) return
         const existing = monthlyEntries.find((entry) => entry.month === month)
-        setSavedAmount(existing ? String(existing.savedAmount) : '')
+        setIncomeAmount(existing ? String(existing.incomeAmount) : '')
+        setExpensesAmount(existing ? String(existing.expensesAmount) : '')
         setInvestedAmount(existing ? String(existing.investedAmount) : '')
     }, [formDirty, month, monthlyEntries])
 
@@ -66,15 +70,16 @@ export default function InvestmentCapacityView({ entries = [], onChange }) {
 
     function handleSubmit(event) {
         event.preventDefault()
-        const saved = savedAmount === '' ? 0 : Number(savedAmount)
+        const income = incomeAmount === '' ? 0 : Number(incomeAmount)
+        const expenses = expensesAmount === '' ? 0 : Number(expensesAmount)
         const invested = investedAmount === '' ? 0 : Number(investedAmount)
-        if (!month || !Number.isFinite(saved) || !Number.isFinite(invested) || saved < 0 || invested < 0) {
+        if (!month || !Number.isFinite(income) || !Number.isFinite(expenses) || !Number.isFinite(invested) || income < 0 || expenses < 0 || invested < 0) {
             setError('Saisis un montant valide, égal ou supérieur à zéro.')
             return
         }
 
         const nextEntries = monthlyEntries.filter((entry) => entry.month !== month)
-        nextEntries.push({ month, savedAmount: saved, investedAmount: invested })
+        nextEntries.push({ month, incomeAmount: income, expensesAmount: expenses, investedAmount: invested })
         onChange(nextEntries)
         setFormDirty(false)
         setEditingMonth(null)
@@ -83,7 +88,8 @@ export default function InvestmentCapacityView({ entries = [], onChange }) {
 
     function handleEdit(entry) {
         setMonth(entry.month)
-        setSavedAmount(String(entry.savedAmount))
+        setIncomeAmount(String(entry.incomeAmount))
+        setExpensesAmount(String(entry.expensesAmount))
         setInvestedAmount(String(entry.investedAmount))
         setFormDirty(true)
         setEditingMonth(entry.month)
@@ -94,7 +100,8 @@ export default function InvestmentCapacityView({ entries = [], onChange }) {
     function handleDelete(targetMonth) {
         onChange(monthlyEntries.filter((entry) => entry.month !== targetMonth))
         if (month === targetMonth) {
-            setSavedAmount('')
+            setIncomeAmount('')
+            setExpensesAmount('')
             setInvestedAmount('')
             setFormDirty(false)
             setEditingMonth(null)
@@ -114,19 +121,23 @@ export default function InvestmentCapacityView({ entries = [], onChange }) {
                     </div>
                 </div>
                 <p className="investment-capacity-note">
-                    Chaque mois, note ce que tu as mis de côté et combien tu as réellement investi. Le solde restant se reporte automatiquement. Ce suivi reste séparé des positions et des transactions du portefeuille.
+                    Saisis les revenus, les dépenses et les montants réellement investis chaque mois. Le solde part de zéro au premier mois saisi; ajoute les mois précédents si tu veux inclure leur report. Ce suivi reste séparé des positions et des transactions du portefeuille.
                 </p>
             </section>
 
             <section className="investment-capacity-summary" aria-label="Résumé de la capacité d’investissement">
                 <article className="investment-capacity-balance">
                     <span>Disponible à investir</span>
-                    <strong>{formatCurrency(totals.saved - totals.invested)}</strong>
-                    <small>Épargne ajoutée moins montants investis</small>
+                    <strong>{formatCurrency(totals.income - totals.expenses - totals.invested)}</strong>
+                    <small>Revenus − dépenses − investissements</small>
                 </article>
                 <article>
-                    <span>Épargne ajoutée</span>
-                    <strong>{formatCurrency(totals.saved)}</strong>
+                    <span>Revenus cumulés</span>
+                    <strong>{formatCurrency(totals.income)}</strong>
+                </article>
+                <article>
+                    <span>Dépenses cumulées</span>
+                    <strong>{formatCurrency(totals.expenses)}</strong>
                 </article>
                 <article>
                     <span>Investi au total</span>
@@ -138,7 +149,7 @@ export default function InvestmentCapacityView({ entries = [], onChange }) {
                 <div className="card-header-flex">
                     <div>
                         <h2 className="card-title">{editingMonth === month ? `Modifier · ${monthLabel(month)}` : monthExists ? `Mois déjà saisi · ${monthLabel(month)}` : 'Ajouter un mois'}</h2>
-                        <p className="card-subtitle">L’épargne ajoutée ce mois augmente le solde disponible pour la suite.</p>
+                        <p className="card-subtitle">Solde reporté + revenus − dépenses − investissements = disponible à la fin du mois.</p>
                     </div>
                 </div>
                 <form className="investment-capacity-form" onSubmit={handleSubmit}>
@@ -147,8 +158,12 @@ export default function InvestmentCapacityView({ entries = [], onChange }) {
                         <input type="month" required value={month} onChange={(event) => handleMonthChange(event.target.value)} />
                     </label>
                     <label>
-                        <span>Épargne ajoutée à la capacité (€)</span>
-                        <input type="number" min="0" step="0.01" inputMode="decimal" value={savedAmount} onChange={(event) => { setSavedAmount(event.target.value); setFormDirty(true) }} placeholder="Ex. 400" />
+                        <span>Revenus du mois (€)</span>
+                        <input type="number" min="0" step="0.01" inputMode="decimal" value={incomeAmount} onChange={(event) => { setIncomeAmount(event.target.value); setFormDirty(true) }} placeholder="Ex. 2 000" />
+                    </label>
+                    <label>
+                        <span>Dépenses du mois (€)</span>
+                        <input type="number" min="0" step="0.01" inputMode="decimal" value={expensesAmount} onChange={(event) => { setExpensesAmount(event.target.value); setFormDirty(true) }} placeholder="Ex. 1 260" />
                     </label>
                     <label>
                         <span>Montant investi ce mois (€)</span>
@@ -174,7 +189,8 @@ export default function InvestmentCapacityView({ entries = [], onChange }) {
                             <thead>
                                 <tr>
                                     <th>Mois</th>
-                                    <th className="text-right">Épargne ajoutée</th>
+                                    <th className="text-right">Revenus</th>
+                                    <th className="text-right">Dépenses</th>
                                     <th className="text-right">Investi</th>
                                     <th className="text-right">Disponible après le mois</th>
                                     <th scope="col" aria-label="Actions" />
@@ -184,7 +200,8 @@ export default function InvestmentCapacityView({ entries = [], onChange }) {
                                 {history.map((entry) => (
                                     <tr key={entry.month}>
                                         <td className="investment-capacity-month">{monthLabel(entry.month)}</td>
-                                        <td className="text-right">{formatCurrency(entry.savedAmount)}</td>
+                                        <td className="text-right">{formatCurrency(entry.incomeAmount)}</td>
+                                        <td className="text-right">{formatCurrency(entry.expensesAmount)}</td>
                                         <td className="text-right">{formatCurrency(entry.investedAmount)}</td>
                                         <td className={`text-right investment-capacity-running-total ${entry.balance < 0 ? 'negative' : ''}`}>{formatCurrency(entry.balance)}</td>
                                         <td>
@@ -202,7 +219,7 @@ export default function InvestmentCapacityView({ entries = [], onChange }) {
                     <div className="empty-state investment-capacity-empty">
                         <ArrowDownToLine size={25} className="investment-capacity-empty-icon" />
                         <h3>Aucun mois suivi pour le moment</h3>
-                        <p>Commence par noter l’épargne que tu souhaites garder disponible pour investir.</p>
+                        <p>Saisis les revenus et les dépenses de ton premier mois suivi pour calculer le disponible.</p>
                     </div>
                 )}
             </section>
