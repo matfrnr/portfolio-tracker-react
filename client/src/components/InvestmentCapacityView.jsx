@@ -7,6 +7,13 @@ function currentMonth() {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
 }
 
+function previousMonth(value) {
+    const [year, month] = String(value || '').split('-').map(Number)
+    if (!year || !month) return ''
+    const previous = new Date(year, month - 2, 1)
+    return `${previous.getFullYear()}-${String(previous.getMonth() + 1).padStart(2, '0')}`
+}
+
 function monthLabel(value) {
     const [year, month] = String(value || '').split('-').map(Number)
     if (!year || !month) return value
@@ -52,6 +59,11 @@ export default function InvestmentCapacityView({ entries = [], onChange }) {
             return { ...entry, balance }
         }).reverse()
     }, [monthlyEntries])
+    const previousMonthEntry = monthlyEntries.find((entry) => entry.month === previousMonth(month))
+    const previousMonthName = monthLabel(previousMonth(month))
+    const previousMonthBalance = previousMonthEntry
+        ? previousMonthEntry.incomeAmount - (previousMonthEntry.expensesAmount + previousMonthEntry.investedAmount)
+        : null
 
     useEffect(() => {
         if (formDirty) return
@@ -143,6 +155,15 @@ export default function InvestmentCapacityView({ entries = [], onChange }) {
                     <span>Investi au total</span>
                     <strong>{formatCurrency(totals.invested)}</strong>
                 </article>
+            </section>
+
+            <section className="card investment-capacity-previous-month" aria-label="Solde du mois précédent">
+                <div>
+                    <h2 className="card-title">Solde {previousMonthName}</h2>
+                </div>
+                <strong className={previousMonthBalance === null ? '' : previousMonthBalance > 0 ? 'positive' : 'negative'}>
+                    {previousMonthBalance === null ? '—' : formatCurrency(previousMonthBalance)}
+                </strong>
             </section>
 
             <section ref={formCardRef} className="card investment-capacity-form-card">
