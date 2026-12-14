@@ -919,6 +919,31 @@ button, input, select, textarea {
   color: var(--color-danger);
 }
 
+.reinvestment-checkbox {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.6rem;
+  width: fit-content;
+  color: var(--text-primary) !important;
+  cursor: pointer;
+  font-weight: 600 !important;
+}
+
+.reinvestment-checkbox input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.reinvestment-hint {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+}
+
 .form-field input {
   padding: 10px 12px;
   border-radius: var(--radius-md);

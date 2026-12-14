@@ -103,6 +103,27 @@ export async function createTransaction(payload) {
   return fromDatabase(data)
 }
 
+export async function createTransactions(payloads) {
+  if (!Array.isArray(payloads) || payloads.length === 0) return []
+  const transactionIds = new Set(payloads.map((transaction) => transaction.id).filter(Boolean))
+
+  if (!supabase) {
+    const result = await handleResponse(await fetch(`${API_BASE}/bulk`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ transactions: payloads, replace: false }),
+    }))
+    return (result.transactions || []).filter((transaction) => transactionIds.has(transaction.id))
+  }
+
+  const userId = await getCurrentUserId()
+  const { data, error } = await supabase.from('transactions')
+    .insert(payloads.map((transaction) => toDatabase(transaction, userId)))
+    .select('*')
+  if (error) throwSupabaseError(error)
+  return (data || []).map(fromDatabase)
+}
+
 export async function updateTransaction(id, payload) {
   if (!supabase) {
     return handleResponse(await fetch(`${API_BASE}/${id}`, {

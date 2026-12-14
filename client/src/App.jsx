@@ -14,6 +14,7 @@ import { getPortfolioSettings, savePortfolioSettings } from './api/settings'
 import {
     getTransactions,
     createTransaction,
+    createTransactions,
     updateTransaction,
     deleteTransaction,
     bulkImportTransactions,
@@ -642,17 +643,6 @@ export default function App({ user = null, onSignOut }) {
 
     // Sauvegarde (Création / Édition)
     async function handleSaveTransaction(form) {
-        const validationError = validateTransaction(
-            { ...form, id: editingTransaction?.id, createdAt: editingTransaction?.createdAt },
-            transactions,
-            editingTransaction ? editingTransaction.id : null,
-        )
-
-        if (validationError) {
-            showToast(validationError, 'error')
-            return
-        }
-
         const payload = {
             type: form.type,
             ticker: form.ticker.trim().toUpperCase(),
@@ -664,6 +654,72 @@ export default function App({ user = null, onSignOut }) {
             currency: form.currency || 'EUR',
             exchangeRate: form.currency === 'EUR' ? 1 : parseNumber(form.exchangeRate, forexRates[form.currency] || forexRate),
             note: form.note?.trim() || '',
+        }
+        const dividendReinvested = !editingTransaction
+            && form.type === 'DIVIDEND'
+            && Boolean(form.dividendReinvested)
+        const createdAt = new Date().toISOString()
+        let payloadsToCreate = [payload]
+
+        if (dividendReinvested) {
+            payloadsToCreate = [
+                {
+                    ...payload,
+                    id: uid(),
+                    createdAt,
+                },
+                {
+                    ...payload,
+                    id: uid(),
+                    createdAt,
+                    type: 'BUY',
+                    quantity: parseNumber(form.reinvestmentQuantity, 0),
+                    unitPrice: parseNumber(form.reinvestmentUnitPrice, 0),
+                    fees: 0,
+                    note: 'Réinvestissement automatique du dividende',
+                },
+            ]
+        }
+
+        const validationError = validateTransaction(
+            { ...payload, id: editingTransaction?.id, createdAt: editingTransaction?.createdAt },
+            transactions,
+            editingTransaction ? editingTransaction.id : null,
+        )
+
+        if (validationError) {
+            showToast(validationError, 'error')
+            return
+        }
+
+        if (dividendReinvested) {
+            const reinvestmentAmount = payloadsToCreate[1].quantity * payloadsToCreate[1].unitPrice
+            const netDividendAmount = payload.unitPrice - payload.fees
+            if (reinvestmentAmount > netDividendAmount + 1e-8) {
+                showToast(
+                    `Le montant réinvesti (${formatCurrency(reinvestmentAmount, payload.currency)}) ne peut pas dépasser le dividende net (${formatCurrency(netDividendAmount, payload.currency)}).`,
+                    'error',
+                )
+                return
+            }
+
+            const reinvestmentError = validateTransaction(
+                payloadsToCreate[1],
+                [...transactions, payloadsToCreate[0]],
+            )
+            if (reinvestmentError) {
+                showToast(`Réinvestissement invalide : ${reinvestmentError}`, 'error')
+                return
+            }
+
+            const previousIssues = new Set(validateTransactionHistory(transactions).map((issue) => issue.message))
+            const proposedHistory = [...transactions, ...payloadsToCreate]
+            const newHistoryIssue = validateTransactionHistory(proposedHistory)
+                .find((issue) => !previousIssues.has(issue.message))
+            if (newHistoryIssue) {
+                showToast(newHistoryIssue.message, 'error')
+                return
+            }
         }
 
         let savedLocally = false
@@ -696,18 +752,47 @@ export default function App({ user = null, onSignOut }) {
                 showToast(savedLocally ? 'Modification enregistrée localement; synchronisation en attente.' : 'Transaction modifiée avec succès !', 'success')
             } else {
                 try {
-                    const created = await createTransaction(payload)
-                    setTransactions((curr) => [created, ...curr])
+                    const created = payloadsToCreate.length > 1
+                        ? await createTransactions(payloadsToCreate)
+                        : [await createTransaction(payload)]
+                    if (created.length !== payloadsToCreate.length) {
+                        throw new Error('Les transactions n’ont pas toutes été confirmées par le serveur.')
+                    }
+                    setTransactions((curr) => [...created, ...curr])
                 } catch (e) {
                     if (e.status) throw e
                     // Fallback local si serveur déconnecté
-                    const localTx = { ...payload, id: uid(), createdAt: new Date().toISOString() }
-                    setTransactions((curr) => [localTx, ...curr])
-                    queuePendingSync({ kind: 'upsert', transaction: localTx })
+                    const localTransactions = payloadsToCreate.map((transaction) => ({
+                        ...transaction,
+                        id: transaction.id || uid(),
+                        createdAt: transaction.createdAt || createdAt,
+                    }))
+                    setTransactions((curr) => [...localTransactions, ...curr])
+                    if (localTransactions.length > 1) {
+                        queuePendingSync({
+                            kind: 'bulk',
+                            transactions: localTransactions,
+                            prices: {},
+                            currencies: {},
+                            replace: false,
+                            replacePrices: false,
+                        })
+                    } else {
+                        queuePendingSync({ kind: 'upsert', transaction: localTransactions[0] })
+                    }
                     setIsOffline(true)
                     savedLocally = true
                 }
-                showToast(savedLocally ? 'Transaction enregistrée localement; synchronisation en attente.' : 'Transaction enregistrée avec succès !', 'success')
+                showToast(
+                    savedLocally
+                        ? dividendReinvested
+                            ? 'Dividende et achat enregistrés localement; synchronisation en attente.'
+                            : 'Transaction enregistrée localement; synchronisation en attente.'
+                        : dividendReinvested
+                            ? 'Dividende et achat réinvesti enregistrés avec succès !'
+                            : 'Transaction enregistrée avec succès !',
+                    'success',
+                )
             }
 
             // Mettre à jour les cours

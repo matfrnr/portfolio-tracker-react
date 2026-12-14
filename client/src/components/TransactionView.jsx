@@ -34,6 +34,9 @@ const emptyForm = {
     currentPrice: '',
     fees: '0',
     note: '',
+    dividendReinvested: false,
+    reinvestmentQuantity: '',
+    reinvestmentUnitPrice: '',
 }
 
 const EXCHANGE_LABELS = {
@@ -181,6 +184,9 @@ export default function TransactionView({
                         : '',
                 fees: String(editingTransaction.fees ?? 0),
                 note: editingTransaction.note || '',
+                dividendReinvested: false,
+                reinvestmentQuantity: '',
+                reinvestmentUnitPrice: '',
             })
         } else if (prefillData) {
             setSelectedListing(null)
@@ -297,6 +303,7 @@ export default function TransactionView({
         setForm((current) => ({
             ...current,
             type,
+            dividendReinvested: type === 'DIVIDEND' ? current.dividendReinvested : false,
             ticker: selected?.ticker || '',
             name: selected?.name || '',
             quantity: selected ? String(getAvailableQuantity(transactions, selected.ticker, editingTransaction?.id)) : current.quantity,
@@ -398,6 +405,9 @@ export default function TransactionView({
             unitPrice: cleanUnitPrice,
             currentPrice: cleanCurrentPrice,
             fees: cleanFees,
+            dividendReinvested: form.type === 'DIVIDEND' && Boolean(form.dividendReinvested),
+            reinvestmentQuantity: parseNumber(form.reinvestmentQuantity, 0),
+            reinvestmentUnitPrice: parseNumber(form.reinvestmentUnitPrice, 0),
         })
     }
 
@@ -654,6 +664,58 @@ export default function TransactionView({
                         />
                     </div>
 
+                    {form.type === 'DIVIDEND' && !editingTransaction && (
+                        <div className="form-field full-width">
+                            <label className="reinvestment-checkbox" htmlFor="dividend-reinvested">
+                                <input
+                                    id="dividend-reinvested"
+                                    type="checkbox"
+                                    checked={Boolean(form.dividendReinvested)}
+                                    onChange={(event) => updateField('dividendReinvested', event.target.checked)}
+                                />
+                                <span>Dividende réinvesti</span>
+                            </label>
+                            <span className="reinvestment-hint">
+                                Une opération d’achat sera créée automatiquement pour cet actif.
+                            </span>
+                        </div>
+                    )}
+
+                    {form.type === 'DIVIDEND' && form.dividendReinvested && !editingTransaction && (
+                        <>
+                            <div className="form-field">
+                                <label htmlFor="dividend-reinvestment-quantity">
+                                    Quantité achetée <span className="required">*</span>
+                                </label>
+                                <input
+                                    id="dividend-reinvestment-quantity"
+                                    type="text"
+                                    inputMode="decimal"
+                                    autoComplete="off"
+                                    value={form.reinvestmentQuantity}
+                                    onChange={(e) => updateDecimalField('reinvestmentQuantity', e.target.value)}
+                                    placeholder="ex. 0,25"
+                                    required
+                                />
+                            </div>
+                            <div className="form-field">
+                                <label htmlFor="dividend-reinvestment-unit-price">
+                                    PRU du réinvestissement ({currencySymbol}) <span className="required">*</span>
+                                </label>
+                                <input
+                                    id="dividend-reinvestment-unit-price"
+                                    type="text"
+                                    inputMode="decimal"
+                                    autoComplete="off"
+                                    value={form.reinvestmentUnitPrice}
+                                    onChange={(e) => updateDecimalField('reinvestmentUnitPrice', e.target.value)}
+                                    placeholder={`ex. ${form.currency === 'USD' ? '225,50' : '185,50'}`}
+                                    required
+                                />
+                            </div>
+                        </>
+                    )}
+
                     {/* Cours actuel */}
                     {form.type === 'BUY' && <div className="form-field">
                         <label>Cours actuel du marché ({currencySymbol})</label>
@@ -728,10 +790,25 @@ export default function TransactionView({
                     <div className="total-preview-divider" />
                     <div className="total-preview-item highlight">
                         <span className="preview-label">
-                            {form.type === 'BUY' ? 'Total débité :' : form.type === 'SELL' ? 'Montant net crédité :' : 'Dividende net perçu :'}
+                            {form.type === 'BUY'
+                                ? 'Total débité :'
+                                : form.type === 'SELL'
+                                    ? 'Montant net crédité :'
+                                    : form.dividendReinvested ? 'Dividende net réinvesti :' : 'Dividende net perçu :'}
                         </span>
                         <span className="preview-val total-amount">{formatCurrency(total, form.currency)}</span>
                     </div>
+                    {form.type === 'DIVIDEND' && form.dividendReinvested && (
+                        <div className="total-preview-item">
+                            <span className="preview-label">Montant de l’achat automatique :</span>
+                            <span className="preview-val">
+                                {formatCurrency(
+                                    parseNumber(form.reinvestmentQuantity, 0) * parseNumber(form.reinvestmentUnitPrice, 0),
+                                    form.currency,
+                                )}
+                            </span>
+                        </div>
+                    )}
                     {form.currency !== 'EUR' && (
                         <div style={{ marginTop: '0.5rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
                             Conversion portefeuille : ≈{' '}
