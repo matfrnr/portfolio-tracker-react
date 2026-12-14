@@ -104,6 +104,9 @@ npm run dev:client
 - **Frontend** : React 18, Vite, Recharts, Lucide React, Vanilla CSS moderne (design fintech responsive avec dark mode automatique).
 - **Backend** : Node.js, Express, Prisma ORM, SQLite (`dev.db`), API Quotes en direct.
 
+### Mises à jour des dépendances
+Chaque lundi à 09:00 UTC, GitHub Actions exécute `npm update` puis `npm audit fix` dans `client/` et `server/`. Une pull request est créée ou actualisée pour permettre de vérifier les changements avant leur fusion. Le workflow peut aussi être lancé manuellement depuis l’onglet **Actions**. Pour autoriser sa création de PR, activez **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**.
+
 ---
 
 ## ❓ En cas de problème

@@ -1,0 +1,46 @@
+name: Mise à jour hebdomadaire des dépendances
+on:
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  update-dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+      - name: Configurer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+      - name: Mettre à jour les dépendances du client
+        working-directory: client
+        run: |
+          npm ci
+          npm update
+          npm audit fix
+          npm run build
+      - name: Mettre à jour les dépendances du serveur
+        working-directory: server
+        run: |
+          npm ci
+          npm update
+          npm audit fix
+      - name: Ouvrir ou actualiser la pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: automated/weekly-dependency-updates
+          delete-branch: true
+          title: "chore: mise à jour hebdomadaire des dépendances"
+          commit-message: "chore: mise à jour hebdomadaire des dépendances"
+          body: |
+            Cette pull request a été créée automatiquement après `npm update` et `npm audit fix`
+            dans `client/` et `server/`.
+            Vérifiez les changements et les résultats CI avant de fusionner.
