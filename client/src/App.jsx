@@ -68,6 +68,15 @@ const EMPTY_SNAPSHOT = {
     worstPerformer: null,
 }
 
+function currencyMinorUnitFactor(currency) {
+    try {
+        const digits = new Intl.NumberFormat('fr-FR', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits
+        return 10 ** digits
+    } catch {
+        return 100
+    }
+}
+
 export default function App({ user = null, onSignOut }) {
     const storageKey = (key) => user?.id ? `${STORAGE_KEYS[key]}:${user.id}` : STORAGE_KEYS[key]
     const [currentTab, setCurrentTab] = useState('dashboard')
@@ -695,7 +704,10 @@ export default function App({ user = null, onSignOut }) {
         if (dividendReinvested) {
             const reinvestmentAmount = payloadsToCreate[1].quantity * payloadsToCreate[1].unitPrice
             const netDividendAmount = payload.unitPrice - payload.fees
-            if (reinvestmentAmount > netDividendAmount + 1e-8) {
+            const minorUnitFactor = currencyMinorUnitFactor(payload.currency)
+            const reinvestmentMinorUnits = Math.round((reinvestmentAmount + Number.EPSILON) * minorUnitFactor)
+            const netDividendMinorUnits = Math.round((netDividendAmount + Number.EPSILON) * minorUnitFactor)
+            if (reinvestmentMinorUnits > netDividendMinorUnits) {
                 showToast(
                     `Le montant réinvesti (${formatCurrency(reinvestmentAmount, payload.currency)}) ne peut pas dépasser le dividende net (${formatCurrency(netDividendAmount, payload.currency)}).`,
                     'error',
